@@ -1,244 +1,209 @@
 from pathlib import Path
 
-from docx import Document
-from docx.enum.section import WD_SECTION
-from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Inches, Pt, RGBColor
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
+import pandas as pd
+import plotly.express as px
+import streamlit as st
 
 
 BASE_DIR = Path(__file__).resolve().parent
-REPORT_TEXT = BASE_DIR / "hotel_bookings_cleaning_report.txt"
-OUTPUT_FILE = BASE_DIR / "hotel_bookings_cleaning_report.docx"
+DATA_FILE = BASE_DIR / "hotel_bookings_cleaned.csv"
 
-
-def set_cell_shading(cell, fill):
-    tc_pr = cell._tc.get_or_add_tcPr()
-    shading = tc_pr.find(qn("w:shd"))
-    if shading is None:
-        shading = OxmlElement("w:shd")
-        tc_pr.append(shading)
-    shading.set(qn("w:fill"), fill)
-
-
-def set_cell_text(cell, text, bold=False, color=None):
-    cell.text = ""
-    paragraph = cell.paragraphs[0]
-    run = paragraph.add_run(str(text))
-    run.bold = bold
-    run.font.name = "Calibri"
-    run.font.size = Pt(10)
-    if color:
-        run.font.color.rgb = RGBColor.from_string(color)
-    cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-
-
-document = Document()
-section = document.sections[0]
-section.top_margin = Inches(0.75)
-section.bottom_margin = Inches(0.75)
-section.left_margin = Inches(0.75)
-section.right_margin = Inches(0.75)
-
-styles = document.styles
-styles["Normal"].font.name = "Calibri"
-styles["Normal"].font.size = Pt(10.5)
-styles["Title"].font.name = "Calibri Light"
-styles["Title"].font.size = Pt(24)
-styles["Heading 1"].font.name = "Calibri Light"
-styles["Heading 1"].font.size = Pt(16)
-styles["Heading 1"].font.color.rgb = RGBColor(31, 78, 121)
-
-title = document.add_paragraph()
-title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = title.add_run("Hotel Bookings")
-run.bold = True
-run.font.name = "Calibri Light"
-run.font.size = Pt(26)
-run.font.color.rgb = RGBColor(31, 78, 121)
-
-subtitle = document.add_paragraph()
-subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = subtitle.add_run("Data Cleaning and Validation Report")
-run.font.size = Pt(15)
-run.font.color.rgb = RGBColor(89, 89, 89)
-
-meta = document.add_table(rows=4, cols=2)
-meta.alignment = WD_TABLE_ALIGNMENT.CENTER
-meta.style = "Table Grid"
-metadata = [
-    ("Source file", "hotel_bookings.xlsx"),
-    ("Cleaned CSV", "hotel_bookings_cleaned.csv"),
-    ("Cleaned Excel", "hotel_bookings_cleaned.xlsx"),
-    ("Cleaning script", "clean_hotel_bookings.py"),
-]
-for row_index, (label, value) in enumerate(metadata):
-    set_cell_shading(meta.cell(row_index, 0), "D9EAF7")
-    set_cell_text(meta.cell(row_index, 0), label, bold=True)
-    set_cell_text(meta.cell(row_index, 1), value)
-
-document.add_heading("1. Executive Summary", level=1)
-summary = document.add_table(rows=1, cols=4)
-summary.alignment = WD_TABLE_ALIGNMENT.CENTER
-summary.style = "Table Grid"
-headers = ["Metric", "Before", "After", "Result"]
-for index, header in enumerate(headers):
-    set_cell_shading(summary.cell(0, index), "1F4E79")
-    set_cell_text(summary.cell(0, index), header, bold=True, color="FFFFFF")
-
-metrics = [
-    ("Rows", "119,390", "87,377", "32,013 exact duplicates removed"),
-    ("Columns", "32", "39", "7 derived date/stay/guest columns added"),
-    ("Missing values", "129,425", "0", "Children, country, agent, and company handled"),
-    ("Duplicate rows", "32,013", "0", "Verified after removal"),
-]
-for metric in metrics:
-    cells = summary.add_row().cells
-    for index, value in enumerate(metric):
-        set_cell_text(cells[index], value, bold=(index == 0))
-
-document.add_paragraph(
-    "The source workbook was preserved as read-only input. A separate cleaned copy was "
-    "created as both CSV and Excel, with no missing values remaining after the documented "
-    "conservative cleaning decisions."
+st.set_page_config(
+    page_title="Hotel Bookings Dashboard",
+    page_icon="H",
+    layout="wide",
 )
 
-document.add_heading("2. Original Dataset Overview", level=1)
-document.add_paragraph(
-    "The workbook's first sheet contains 119,390 records and 32 source columns. "
-    "The dataset contains hotel booking details including arrival information, stay duration, "
-    "guest counts, booking channel, room types, pricing, cancellation status, and reservation status."
+
+@st.cache_data
+def load_data():
+    return pd.read_csv(DATA_FILE)
+
+
+df = load_data()
+df["reservation_status_date"] = pd.to_datetime(
+    df["reservation_status_date"], errors="coerce"
 )
+df["arrival_date"] = pd.to_datetime(df["arrival_date"], errors="coerce")
 
-document.add_heading("3. Original Data Inspection", level=1)
-document.add_paragraph("First five and last five records were inspected. The source types included integers, floats, text, and datetime fields.")
-document.add_paragraph(
-    "Column-name standardization was required because names include mixed styles and spaces. "
-    "Text values were trimmed and normalized. Numeric-looking identifiers and count fields were converted where appropriate."
+st.title("Hotel Bookings Analytics Dashboard")
+st.caption("Analysis-ready view of the cleaned hotel bookings dataset")
+
+with st.sidebar:
+    st.header("Filters")
+
+    hotel_options = sorted(df["hotel"].dropna().unique())
+    selected_hotels = st.multiselect(
+        "Hotel",
+        hotel_options,
+        default=hotel_options,
+    )
+
+    year_options = sorted(df["arrival_year"].dropna().astype(int).unique())
+    selected_years = st.multiselect(
+        "Arrival year",
+        year_options,
+        default=year_options,
+    )
+
+    status_options = sorted(df["reservation_status"].dropna().unique())
+    selected_statuses = st.multiselect(
+        "Reservation status",
+        status_options,
+        default=status_options,
+    )
+
+    segment_options = sorted(df["market_segment"].dropna().unique())
+    selected_segments = st.multiselect(
+        "Market segment",
+        segment_options,
+        default=segment_options,
+    )
+
+filtered = df[
+    df["hotel"].isin(selected_hotels if selected_hotels else hotel_options)
+    & df["arrival_year"].isin(selected_years if selected_years else year_options)
+    & df["reservation_status"].isin(
+        selected_statuses if selected_statuses else status_options
+    )
+    & df["market_segment"].isin(
+        selected_segments if selected_segments else segment_options
+    )
+].copy()
+
+total_bookings = len(filtered)
+cancelled = int(filtered["is_canceled"].fillna(0).sum())
+cancellation_rate = (cancelled / total_bookings * 100) if total_bookings else 0
+average_daily_rate = filtered["adr"].mean() if total_bookings else 0
+average_stay = (
+    filtered["total_stay_nights"].mean() if total_bookings else 0
 )
+total_guests = int(filtered["total_guests"].sum()) if total_bookings else 0
 
-document.add_heading("4. Missing Value Analysis", level=1)
-missing_table = document.add_table(rows=1, cols=4)
-missing_table.style = "Table Grid"
-for index, header in enumerate(["Column", "Missing Count", "Percentage", "Treatment"]):
-    set_cell_shading(missing_table.cell(0, index), "1F4E79")
-    set_cell_text(missing_table.cell(0, index), header, bold=True, color="FFFFFF")
+metric_columns = st.columns(5)
+metric_columns[0].metric("Bookings", f"{total_bookings:,}")
+metric_columns[1].metric("Cancellation Rate", f"{cancellation_rate:.2f}%")
+metric_columns[2].metric("Average ADR", f"{average_daily_rate:,.2f}")
+metric_columns[3].metric("Average Stay", f"{average_stay:.2f} nights")
+metric_columns[4].metric("Total Guests", f"{total_guests:,}")
 
-missing_rows = [
-    ("children", "4", "0.00%", "Filled with 0 because a missing value represents no children."),
-    ("country", "488", "0.41%", "Filled with the most frequent country."),
-    ("agent", "16,340", "13.69%", "Converted to text; missing marked as None."),
-    ("company", "112,593", "94.31%", "Converted to text; missing marked as None."),
-]
-for row in missing_rows:
-    cells = missing_table.add_row().cells
-    for index, value in enumerate(row):
-        set_cell_text(cells[index], value)
+st.divider()
 
-document.add_paragraph(
-    "Agent and company are identifier fields, not measurements. Marking missing values as "
-    "'None' preserves the fact that no agent or company was recorded."
+left_chart, right_chart = st.columns(2)
+
+with left_chart:
+    st.subheader("Bookings and Cancellations by Hotel")
+    hotel_summary = (
+        filtered.groupby("hotel", as_index=False)
+        .agg(
+            bookings=("is_canceled", "size"),
+            cancellations=("is_canceled", "sum"),
+        )
+    )
+    fig = px.bar(
+        hotel_summary,
+        x="hotel",
+        y=["bookings", "cancellations"],
+        barmode="group",
+        labels={"value": "Number of records", "hotel": "Hotel", "variable": "Metric"},
+        text_auto=True,
+    )
+    fig.update_layout(height=420, legend_title="")
+    st.plotly_chart(fig, use_container_width=True)
+
+with right_chart:
+    st.subheader("Cancellation Rate by Market Segment")
+    segment_summary = (
+        filtered.groupby("market_segment", as_index=False)
+        .agg(
+            bookings=("is_canceled", "size"),
+            cancellations=("is_canceled", "sum"),
+        )
+    )
+    segment_summary["cancellation_rate"] = (
+        segment_summary["cancellations"] / segment_summary["bookings"] * 100
+    )
+    fig = px.bar(
+        segment_summary.sort_values("cancellation_rate", ascending=False),
+        x="cancellation_rate",
+        y="market_segment",
+        orientation="h",
+        labels={
+            "cancellation_rate": "Cancellation rate (%)",
+            "market_segment": "Market segment",
+        },
+        text=segment_summary.sort_values("cancellation_rate", ascending=False)[
+            "cancellation_rate"
+        ].round(1),
+    )
+    fig.update_layout(height=420)
+    fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
+    st.plotly_chart(fig, use_container_width=True)
+
+left_chart, right_chart = st.columns(2)
+
+with left_chart:
+    st.subheader("Monthly Arrival Trend")
+    monthly = (
+        filtered.groupby(["arrival_year", "arrival_month"], as_index=False)
+        .agg(bookings=("is_canceled", "size"))
+    )
+    monthly["period"] = pd.to_datetime(
+        {
+            "year": monthly["arrival_year"].astype(int),
+            "month": monthly["arrival_month"].astype(int),
+            "day": 1,
+        },
+        errors="coerce",
+    )
+    fig = px.line(
+        monthly.sort_values("period"),
+        x="period",
+        y="bookings",
+        markers=True,
+        labels={"period": "Arrival month", "bookings": "Bookings"},
+    )
+    fig.update_layout(height=420)
+    st.plotly_chart(fig, use_container_width=True)
+
+with right_chart:
+    st.subheader("Average Daily Rate by Hotel")
+    adr_summary = (
+        filtered.groupby("hotel", as_index=False)
+        .agg(average_adr=("adr", "mean"))
+    )
+    fig = px.bar(
+        adr_summary,
+        x="hotel",
+        y="average_adr",
+        labels={"hotel": "Hotel", "average_adr": "Average ADR"},
+        text=adr_summary["average_adr"].round(2),
+    )
+    fig.update_layout(height=420)
+    fig.update_traces(texttemplate="%{text:.2f}", textposition="outside")
+    st.plotly_chart(fig, use_container_width=True)
+
+st.subheader("Reservation Status Distribution")
+status_summary = (
+    filtered.groupby("reservation_status", as_index=False)
+    .size()
+    .rename(columns={"size": "bookings"})
 )
-
-document.add_heading("5. Duplicate Analysis", level=1)
-document.add_paragraph(
-    "Before cleaning, 32,013 exact duplicate records were found. Exact duplicates were removed "
-    "while retaining the first occurrence of each record. Validation confirmed 0 duplicate rows "
-    "remaining, and 32,013 rows were removed."
+fig = px.pie(
+    status_summary,
+    names="reservation_status",
+    values="bookings",
+    hole=0.45,
 )
+fig.update_layout(height=380)
+st.plotly_chart(fig, use_container_width=True)
 
-document.add_heading("6. Data Standardization Performed", level=1)
-for item in [
-    "Column names were converted to lowercase snake_case.",
-    "Leading and trailing whitespace was removed.",
-    "Repeated whitespace in text values was collapsed.",
-    "Categorical labels were standardized to consistent capitalization.",
-    "Country, meal, and room type codes were retained in uppercase.",
-    "Known 'Undefined' labels were replaced with meaningful labels.",
-    "Reservation status date and derived arrival dates were converted to datetime.",
-]:
-    document.add_paragraph(item, style="List Bullet")
+st.subheader("Filtered Booking Records")
+st.dataframe(filtered, use_container_width=True, height=360)
 
-document.add_heading("7. Data Transformations", level=1)
-for item in [
-    "Converted reservation_status_date and the arrival date into datetime fields.",
-    "Converted count fields to nullable integer types.",
-    "Converted agent and company identifiers to text.",
-    "Converted negative ADR values to missing and replaced them with the median ADR.",
-    "Created arrival_year, arrival_month, arrival_month_name, and arrival_quarter.",
-    "Created total_stay_nights by combining weekend and weekday nights.",
-    "Created total_guests by combining adults, children, and babies.",
-]:
-    document.add_paragraph(item, style="List Bullet")
-
-document.add_paragraph(
-    "Categorical encoding and numerical scaling were not applied because they are unnecessary "
-    "for a general-purpose cleaned dataset and should be selected for a specific analytical model."
+st.download_button(
+    "Download filtered data as CSV",
+    data=filtered.to_csv(index=False).encode("utf-8"),
+    file_name="hotel_bookings_filtered.csv",
+    mime="text/csv",
 )
-
-document.add_heading("8. Column-Wise Modifications", level=1)
-document.add_paragraph(
-    "No source columns were removed. Existing information was preserved, while identifiers and "
-    "numeric fields were assigned types consistent with their meaning. Derived columns provide "
-    "additional analytical detail without replacing source columns."
-)
-
-document.add_heading("9. Before-and-After Comparison", level=1)
-comparison = document.add_table(rows=1, cols=3)
-comparison.style = "Table Grid"
-for index, header in enumerate(["Property", "Original", "Cleaned"]):
-    set_cell_shading(comparison.cell(0, index), "1F4E79")
-    set_cell_text(comparison.cell(0, index), header, bold=True, color="FFFFFF")
-
-comparison_rows = [
-    ("Shape", "119,390 × 32", "87,377 × 39"),
-    ("Duplicate rows", "32,013", "0"),
-    ("Missing values", "129,425 across 4 columns", "0"),
-    ("Column format", "Original mixed names", "Lowercase snake_case"),
-    ("Categorical format", "Mixed or inconsistent", "Trimmed and standardized"),
-    ("Date information", "Separate arrival fields", "Datetime plus derived date fields"),
-]
-for row in comparison_rows:
-    cells = comparison.add_row().cells
-    for index, value in enumerate(row):
-        set_cell_text(cells[index], value, bold=(index == 0))
-
-document.add_heading("10. Final Validation", level=1)
-for item in [
-    "Null values were checked again after cleaning.",
-    "Duplicate rows were checked again and none remain.",
-    "Column types were verified.",
-    "The cleaned dataset was exported successfully.",
-    "No source workbook values were overwritten; a separate cleaned copy was saved.",
-]:
-    document.add_paragraph(item, style="List Bullet")
-
-document.add_heading("11. Output Files", level=1)
-output_table = document.add_table(rows=1, cols=2)
-output_table.style = "Table Grid"
-for index, header in enumerate(["Output", "Purpose"]):
-    set_cell_shading(output_table.cell(0, index), "1F4E79")
-    set_cell_text(output_table.cell(0, index), header, bold=True, color="FFFFFF")
-
-outputs = [
-    ("hotel_bookings_cleaned.csv", "Analysis-ready cleaned tabular output"),
-    ("hotel_bookings_cleaned.xlsx", "Cleaned Excel output for reporting and review"),
-    ("clean_hotel_bookings.py", "Executable reproducible cleaning workflow"),
-    ("hotel_bookings_cleaning_report.txt", "Text version of the cleaning report"),
-]
-for row in outputs:
-    cells = output_table.add_row().cells
-    set_cell_text(cells[0], row[0])
-    set_cell_text(cells[1], row[1])
-
-document.add_paragraph()
-footer = section.footer.paragraphs[0]
-footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-footer_run = footer.add_run("Hotel Bookings Data Cleaning Report")
-footer_run.font.size = Pt(9)
-footer_run.font.color.rgb = RGBColor(127, 127, 127)
-
-document.save(OUTPUT_FILE)
-print(f"Saved Word report: {OUTPUT_FILE}")
