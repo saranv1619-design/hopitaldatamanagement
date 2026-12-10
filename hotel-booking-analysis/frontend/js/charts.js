@@ -21,10 +21,14 @@
     container.append(empty);
   }
 
+  function hasNumericValue(value) {
+    return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
+  }
+
   function renderBarChart(container, rows, labelField, valueField, formatter) {
     clearContainer(container);
     const values = rows
-      .filter((row) => row[labelField] !== null && Number.isFinite(Number(row[valueField])))
+      .filter((row) => row[labelField] !== null && hasNumericValue(row[valueField]))
       .sort((a, b) => Number(b[valueField]) - Number(a[valueField]));
     if (!values.length) {
       showEmpty(container);
@@ -84,7 +88,7 @@
 
   function renderLineChart(container, rows, labelField, valueField) {
     clearContainer(container);
-    const values = rows.filter((row) => Number.isFinite(Number(row[valueField])));
+    const values = rows.filter((row) => hasNumericValue(row[valueField]));
     if (!values.length) {
       showEmpty(container);
       return;

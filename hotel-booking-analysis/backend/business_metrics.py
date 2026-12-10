@@ -131,6 +131,7 @@ def compute_business_metrics(frame: pd.DataFrame) -> dict[str, object]:
     adr = pd.to_numeric(frame["adr"], errors="coerce")
     repeat_flags = pd.to_numeric(frame["is_repeated_guest"], errors="coerce")
     repeated = repeat_flags.eq(1)
+    repeat_observations = int(repeat_flags.isin([0, 1]).sum())
     children = pd.to_numeric(frame["children"], errors="coerce").fillna(0)
     babies = pd.to_numeric(frame["babies"], errors="coerce").fillna(0)
     room_mismatch = frame["reserved_room_type"].ne(frame["assigned_room_type"])
@@ -152,9 +153,9 @@ def compute_business_metrics(frame: pd.DataFrame) -> dict[str, object]:
         "adr_records": adr_count,
         "estimated_room_revenue": float(revenue.sum()),
         "repeat_guest_bookings": int(repeated.sum()),
-        "repeat_guest_observations":         int(repeat_flags.isin([0, 1]).sum()),
+        "repeat_guest_observations": repeat_observations,
         "repeat_guest_booking_share": _safe_ratio(
-            int(repeated.sum()), int(repeat_flags.notna().sum())
+            int(repeated.sum()), repeat_observations
         ),
         "total_booked_guests": int(
             pd.to_numeric(frame["total_guests"], errors="coerce").fillna(0).sum()

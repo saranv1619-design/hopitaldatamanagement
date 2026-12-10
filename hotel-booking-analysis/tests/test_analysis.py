@@ -100,6 +100,22 @@ class AnalysisTests(unittest.TestCase):
             0,
         )
 
+    def test_invalid_repeat_guest_flags_are_excluded_from_share_denominator(self) -> None:
+        raw = sample_rows()
+        raw["is_repeated_guest"] = [1, 0, 2]
+        _, payload = build_analysis(raw)
+
+        summary = payload["metrics"]["summary"]
+        self.assertEqual(summary["repeat_guest_bookings"], 1)
+        self.assertEqual(summary["repeat_guest_observations"], 2)
+        self.assertEqual(summary["repeat_guest_booking_share"], 0.5)
+        self.assertEqual(
+            payload["metadata"]["quality"]["consistency_checks"][
+                "invalid_repeat_guest_flag"
+            ],
+            1,
+        )
+
     def test_analysis_preserves_rows_and_reports_missing_values(self) -> None:
         raw = sample_rows()
         raw.loc[0, "country"] = None
