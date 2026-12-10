@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive hotel bookings performance dashboard">
+  <title>Hotel Performance | Staywise</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header dashboard-header">
+    <a class="brand" href="index.html" aria-label="Staywise home">
+      <span class="brand-mark">S</span>
+      <span>staywise<span class="brand-light"> intelligence</span></span>
+    </a>
+    <a class="back-link" href="index.html">← Overview</a>
+  </header>
+  <main class="dashboard-shell">
+    <section class="dashboard-intro">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> HOTEL PERFORMANCE</div>
+        <h1>Booking overview</h1>
+        <p id="dataset-caption">Loading booking data…</p>
+      </div>
+      <div class="filters" aria-label="Dashboard filters">
+        <label for="year-filter">Arrival year
+          <select id="year-filter"><option value="">All years</option></select>
+        </label>
+        <label for="hotel-filter">Hotel
+          <select id="hotel-filter"><option value="">All hotels</option></select>
+        </label>
+      </div>
+    </section>
+
+    <div id="load-error" class="notice notice-error" role="alert" hidden>
+      Dashboard data could not be loaded. Run <code>python -m backend.main</code> from the project folder, then refresh.
+    </div>
+    <div id="dashboard-content" hidden>
+      <section class="kpi-grid" aria-label="Key performance indicators">
+        <article class="kpi-card"><div class="kpi-label">Total bookings</div><div class="kpi-value" id="kpi-bookings">—</div><div class="kpi-foot">All reservations in selection</div></article>
+        <article class="kpi-card"><div class="kpi-label">Completed stays</div><div class="kpi-value" id="kpi-completed">—</div><div class="kpi-foot">Reservation status: Check-Out</div></article>
+        <article class="kpi-card"><div class="kpi-label">Cancellation rate</div><div class="kpi-value" id="kpi-cancellation">—</div><div class="kpi-foot"><span id="kpi-canceled">—</span> canceled reservations</div></article>
+        <article class="kpi-card"><div class="kpi-label">Average ADR</div><div class="kpi-value" id="kpi-adr">—</div><div class="kpi-foot">Rows with a recorded ADR</div></article>
+        <article class="kpi-card"><div class="kpi-label">Est. room revenue</div><div class="kpi-value" id="kpi-revenue">—</div><div class="kpi-foot">Completed stays · ADR × nights</div></article>
+        <article class="kpi-card"><div class="kpi-label">Repeat guest share</div><div class="kpi-value" id="kpi-repeat">—</div><div class="kpi-foot">Booking-level repeat flag</div></article>
+      </section>
+
+      <section class="chart-grid">
+        <article class="panel panel-wide">
+          <div class="panel-heading"><div><h2>Booking demand</h2><p>Reservations by arrival month</p></div><span class="panel-tag">SEASONALITY</span></div>
+          <div class="chart-area chart-line" id="booking-trend"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Booking segments</h2><p>Reservations by market segment</p></div><span class="panel-tag">MIX</span></div>
+          <div class="chart-area" id="segment-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Segment cancellations</h2><p>Canceled reservations by market segment</p></div><span class="panel-tag">RISK</span></div>
+          <div class="chart-area" id="segment-cancel-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Hotel comparison</h2><p>Booking volume by property</p></div><span class="panel-tag">HOTELS</span></div>
+          <div class="chart-area" id="hotel-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Customer types</h2><p>Reservations by customer type</p></div><span class="panel-tag">GUESTS</span></div>
+          <div class="chart-area" id="customer-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Cancellation by lead time</h2><p>Rate within each booking window</p></div><span class="panel-tag">RISK</span></div>
+          <div class="chart-area" id="lead-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Deposit cancellation rate</h2><p>Cancellation share by deposit type</p></div><span class="panel-tag">RISK</span></div>
+          <div class="chart-area" id="deposit-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Channel performance</h2><p>Booking volume by distribution channel</p></div><span class="panel-tag">CHANNELS</span></div>
+          <div class="chart-area" id="channel-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Channel cancellation rate</h2><p>Cancellation share within each channel</p></div><span class="panel-tag">RISK</span></div>
+          <div class="chart-area" id="channel-risk-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Guest countries</h2><p>Top countries by booking count</p></div><span class="panel-tag">GUESTS</span></div>
+          <div class="chart-area" id="country-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Room allocation</h2><p>Reserved type compared with assigned type</p></div><span class="panel-tag">ROOMS</span></div>
+          <div class="chart-area" id="room-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Reserved room demand</h2><p>Bookings by requested room type</p></div><span class="panel-tag">ROOMS</span></div>
+          <div class="chart-area" id="room-demand-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Special requests</h2><p>Number of requests recorded per booking</p></div><span class="panel-tag">PREFERENCES</span></div>
+          <div class="chart-area" id="requests-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Stay pattern</h2><p>Weekend and weekday nights per booking</p></div><span class="panel-tag">OPERATIONS</span></div>
+          <div class="chart-area" id="stay-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Quarterly demand</h2><p>Reservations by arrival quarter</p></div><span class="panel-tag">SEASONALITY</span></div>
+          <div class="chart-area" id="quarter-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Monthly ADR</h2><p>Average recorded daily rate by arrival month</p></div><span class="panel-tag">REVENUE</span></div>
+          <div class="chart-area chart-line" id="adr-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Estimated room revenue</h2><p>Completed stays · ADR × nights by arrival month</p></div><span class="panel-tag">REVENUE</span></div>
+          <div class="chart-area chart-line" id="revenue-chart"></div>
+        </article>
+      </section>
+
+      <details class="data-quality">
+        <summary>Dataset profile &amp; data quality</summary>
+        <div class="quality-grid">
+          <div><h3>Source profile</h3><p id="quality-summary"></p><p id="quality-dates"></p></div>
+          <div><h3>Missing values</h3><ul id="missing-list"></ul></div>
+          <div><h3>Consistency checks</h3><ul id="checks-list"></ul></div>
+          <div><h3>Source column types</h3><ul id="dtype-list"></ul></div>
+        </div>
+        <p class="quality-note">Missing values are retained. The analysis flags exact duplicate records but does not automatically remove rows. Estimated room revenue is a proxy, not a financial ledger total.</p>
+      </details>
+    </div>
+  </main>
+  <footer class="site-footer"><span>STAYWISE ANALYTICS</span><span>Metrics are calculated from the selected dataset.</span></footer>
+  <script src="js/charts.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
